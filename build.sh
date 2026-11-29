@@ -9,7 +9,7 @@ SITE_URL="${SITE_URL:-${URL:-https://caia-ai.netlify.app}}"
 SITE_URL="${SITE_URL%/}"
 rm -rf site && mkdir -p site
 TITLE="Caia · L’IA qui répond aux questions des commerçants"
-DESC="Posez n’importe quelle question sur votre commerce à Caia, l’IA des commerçants : clients, Google, Uber Eats, fournisseurs, rendez-vous. Réponse immédiate et gratuite, avec une vraie personne derrière."
+DESC="Caia, l’IA des commerçants : posez vos questions sur vos clients, avis Google, Uber Eats, fournisseurs ou rendez-vous. Réponse immédiate et gratuite."
 {
   printf '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n'
   printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
@@ -31,5 +31,13 @@ cp src/config.js site/config.js
 cp src/assets/favicon.svg src/assets/og.png site/
 [ -f src/assets/apple-touch-icon.png ] && cp src/assets/apple-touch-icon.png site/
 printf 'User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' "$SITE_URL" > site/robots.txt
-printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>%s/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n' "$SITE_URL" > site/sitemap.xml
+# Pages for Google (one per keyword) and the sitemap listing every page
+node seo/build-pages.mjs "$SITE_URL" site
+# Home page: plain-text content for search engines (replaced by the app as soon as it loads) and links to every page
+node -e '
+const fs = require("fs"), f = "site/index.html", links = fs.readFileSync("site/.seo-links.html", "utf8");
+const home = `<main><h1>Caia, l’IA qui répond à toutes les questions de votre commerce</h1><p>Restaurants, cafés, boulangeries, boucheries, coiffeurs, garages, boutiques : posez votre question sur vos clients, vos avis Google, Uber Eats, vos fournisseurs ou vos rendez-vous. Caia répond tout de suite, gratuitement, et Nathan peut mettre en place les solutions pour vous, sans engagement.</p><nav>${links}</nav></main>`;
+fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("<!--STATIC_HOME-->", home).replace("<!--SEO_LINKS-->", links));
+fs.unlinkSync("site/.seo-links.html");
+'
 echo "Built ./site for $SITE_URL"

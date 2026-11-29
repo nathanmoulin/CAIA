@@ -1,6 +1,6 @@
 <title>Caia</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Posez n’importe quelle question sur votre commerce à Caia, l’IA des commerçants : clients, Google, Uber Eats, fournisseurs, rendez-vous. Réponse immédiate et gratuite, avec une vraie personne derrière.">
+<meta name="description" content="Caia, l’IA des commerçants : posez vos questions sur vos clients, avis Google, Uber Eats, fournisseurs ou rendez-vous. Réponse immédiate et gratuite.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
@@ -134,6 +134,9 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.04em; text-wrap: balance; margi
 .pack.hot .pp { color: var(--brand); }
 .micro-legal { margin: 8px 0 0; font-size: 12.5px; color: var(--dim); }
 .micro-legal a { color: inherit; text-decoration: underline; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.foot-links a { color: var(--muted); text-decoration: none; }
+.foot-links a:hover { color: var(--ink); text-decoration: underline; }
 .founders { margin: 22px 0 0; font-size: 16px; line-height: 1.5; color: var(--ink-2); background: var(--brand-soft); border-radius: 18px; padding: 16px 20px; }
 .sectors { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 18px; max-width: 760px; }
 .sec { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); background: #FFFFFF; transition: background .2s, color .2s; }
@@ -552,7 +555,7 @@ table.offer tr:last-child td { border-bottom: 0; }
 <div class="toast" id="adm-toast" role="status"></div>
 </template>
 
-<div id="app"></div>
+<div id="app"><!--STATIC_HOME--></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <noscript>
@@ -1003,7 +1006,7 @@ function render(withTransition) {
 /* Welcome page */
 let phT = null;
 function homeView() {
-  document.title = 'Caia';
+  document.title = 'Caia · L’IA qui répond aux questions des commerçants';
   clearInterval(phT);
   app.innerHTML = `
   <header class="top"><div class="wrap"><a class="logo" href="#" aria-label="Caia">${wm()}</a><span class="top-note"><span class="pulse"></span>L’IA des commerçants, avec une vraie personne derrière</span></div></header>
@@ -1061,7 +1064,8 @@ function homeView() {
     </div></section>
   </main>
   <footer class="wrap site-foot">
-    <div class="foot-top"><span class="logo">ca<button type="button" class="egg idot" aria-label="Espace équipe">ı</button>a</span><span>Le chiffre d’affaires des commerces de quartier.</span></div>
+    <div class="foot-top"><span class="logo">ca<button type="button" class="egg idot" aria-label="Espace équipe">ı</button>a</span><span>L’IA des commerçants de quartier.</span></div>
+    <nav class="foot-links" aria-label="Caia par métier et par sujet"><!--SEO_LINKS--></nav>
     <span><sup>1</sup> Test d’une commande de 27${NB}€ publié par <a href="https://www.lyoncapitale.fr/?p=232345" target="_blank" rel="noopener">Lyon Capitale</a> : 8,45${NB}€ HT de commission. Les estimations du diagnostic sont prudentes et calculées à partir de vos réponses : ce ne sont pas des promesses.</span>
     <span>Vos informations servent uniquement à vous rappeler et à préparer votre proposition. Elles ne sont jamais vendues.</span>
     <details class="legal"><summary>Mentions légales et confidentialité</summary><div class="legal-body">
@@ -2067,6 +2071,16 @@ let teamClose = null;
 try { history.replaceState({ view }, ''); } catch (e) {}
 render(false);
 if (location.hash === '#equipe') openTeam();
+// Arriving from a topic page: the question is ready in the box, the visitor only has to send it.
+(() => {
+  const q = new URLSearchParams(location.search).get('q');
+  if (q && view === 'home') {
+    const ta = document.getElementById('msg');
+    if (ta) { ta.value = q.slice(0, 300); ta.dispatchEvent(new Event('input')); setTimeout(() => ta.focus(), 300); }
+    try { history.replaceState({ view }, '', location.pathname + location.hash); } catch (e) {}
+  }
+  if (location.hash === '#mentions') { const d = document.querySelector('details.legal'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView(), 200); } }
+})();
 addEventListener('hashchange', () => { if (location.hash === '#equipe') openTeam(); });
 })();
 </script>
