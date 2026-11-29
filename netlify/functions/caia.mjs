@@ -5,6 +5,7 @@
 // The API key stays on the server: set ANTHROPIC_API_KEY in Netlify > Site configuration > Environment variables.
 // Without a key, or on any error, the page falls back to its own written answers.
 import Anthropic from "@anthropic-ai/sdk";
+import KNOWLEDGE from "../../knowledge/connaissances.mjs";
 
 const client = new Anthropic();
 const MODEL = "claude-haiku-5-5";
@@ -104,7 +105,7 @@ export default async (req) => {
   if (body.kind === "chat") {
     const messages = history(body.messages);
     if (!messages) return json({ error: "messages" }, 400);
-    const ctx = clip(body.context, 200);
+    const ctx = clip(body.context, 300);
     const turn = Math.max(1, Math.min(50, Number(body.turn) || 1));
     const stage = body.lead
       ? "Le commerçant a déjà demandé à être rappelé : continue simplement à l'aider, sans reproposer le rappel."
@@ -116,7 +117,11 @@ export default async (req) => {
       async start(controller) {
         let sent = false;
         try {
-          const s = client.messages.stream({ ...FAST, max_tokens: 600, system: CHAT_SYSTEM + (ctx ? `\n\nCe que l'on sait déjà de ce commerce : ${ctx}.` : "") + `\n\nÉTAPE DE LA CONVERSATION : ${stage}`, messages });
+          const s = client.messages.stream({ ...FAST, max_tokens: 600, system: [
+            // Fixed part first, cached by the API so it costs almost nothing after the first call.
+            { type: "text", text: CHAT_SYSTEM + "\n\nBASE DE CONNAISSANCES (vraie et vérifiée : appuie-toi dessus, n'invente rien au-delà) :\n" + KNOWLEDGE, cache_control: { type: "ephemeral" } },
+            { type: "text", text: (ctx ? `Ce que l'on sait déjà de ce commerçant : ${ctx}.\n` : "") + `ÉTAPE DE LA CONVERSATION : ${stage}` },
+          ], messages });
           for await (const event of s) {
             if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
               controller.enqueue(encoder.encode(event.delta.text)); sent = true;

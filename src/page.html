@@ -132,6 +132,8 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.04em; text-wrap: balance; margi
 .pack.hot { background: var(--ink); color: #FFFFFF; box-shadow: none; }
 .pack.hot small, .pack.hot .pp span { color: #A9A9B2; }
 .pack.hot .pp { color: var(--brand); }
+.micro-legal { margin: 8px 0 0; font-size: 12.5px; color: var(--dim); }
+.micro-legal a { color: inherit; text-decoration: underline; }
 .founders { margin: 22px 0 0; font-size: 16px; line-height: 1.5; color: var(--ink-2); background: var(--brand-soft); border-radius: 18px; padding: 16px 20px; }
 .sectors { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 18px; max-width: 760px; }
 .sec { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); background: #FFFFFF; transition: background .2s, color .2s; }
@@ -483,6 +485,18 @@ table.offer tr:last-child td { border-bottom: 0; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; background: var(--ink); color: #FFFFFF; padding: 11px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; transition: .3s; pointer-events: none; z-index: 30; max-width: calc(100vw - 32px); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .nodetail { padding: 60px 24px; text-align: center; color: var(--muted); }
+.space { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); margin-right: auto; margin-left: 14px; }
+.space button { padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 650; color: var(--muted); }
+.space button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(10,10,11,.12); }
+.kpi b small { font-size: 15px; font-weight: 700; color: var(--muted); }
+.d-acts [data-avis][aria-pressed="true"] { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+.transcript { display: grid; gap: 10px; margin-top: 16px; }
+.tx { max-width: 86%; padding: 10px 14px; border-radius: 16px; background: var(--bg); }
+.tx.me { justify-self: end; background: var(--ink); color: #FFFFFF; }
+.tx b { display: block; font-size: 12px; opacity: .7; margin-bottom: 2px; }
+.tx p { margin: 0; white-space: pre-line; font-size: 14.5px; line-height: 1.5; }
+.tx-evt { justify-self: center; margin: 0; font-size: 12.5px; color: var(--muted); background: var(--tint); padding: 4px 10px; border-radius: 999px; }
+.conv-notes textarea { min-height: 90px; }
 .rappel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
 .rappel b { font-weight: 650; }
 .rappel > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -792,8 +806,8 @@ const PITCH = {
   site: A => ({ title: 'Un site internet pensé pour Google et pour l’IA', pts: [`Vous sortez quand on tape « ${term(A)} » et votre ville`, 'Les IA comme ChatGPT peuvent vous recommander : c’est le GEO', A.profil === 'rdv' ? 'Vos clients réservent en un clic depuis leur téléphone' : isResto(A) ? 'Menu, horaires, réservation et commande au même endroit' : 'Horaires, prix et itinéraire en un clic depuis le téléphone'], foot: 'Clé en main : on écrit, on photographie, on met en ligne. Le nom de domaine est à vous.' }),
   pub: () => ({ title: 'Une pub locale qui remplit vos heures creuses', pts: ['Des annonces Instagram et Facebook montrées seulement autour de chez vous', 'Lancées les jours où c’est calme, avec une offre simple', 'Mesurée en appels, réservations ou commandes, pas en « likes »'], foot: 'Budget pub à part, vous fixez le plafond.' }),
 };
-const BLANK = { probleme: '', reco: '', cat: '', type: '', profil: '', track: '', telChat: '', owned: [], panier: 25, q: {}, prenom: '', commerce: '', ville: '', telephone: '', creneau: '' };
-const blankKeepContact = A => ({ ...BLANK, q: {}, qs: [], owned: [], prenom: A.prenom, commerce: A.commerce, ville: A.ville, telephone: A.telephone });
+const BLANK = { probleme: '', reco: '', cat: '', type: '', profil: '', track: '', telChat: '', dejaRappel: '', metierConnu: '', owned: [], panier: 25, q: {}, prenom: '', commerce: '', ville: '', telephone: '', creneau: '' };
+const blankKeepContact = A => ({ ...BLANK, q: {}, qs: [], owned: [], prenom: A.prenom, commerce: A.commerce, ville: A.ville, telephone: A.telephone, dejaRappel: A.dejaRappel, metierConnu: A.type || A.metierConnu });
 
 /* ——— State (restored safely from the browser) ——— */
 let S = { view: 'home', step: 'problem', qi: 0, msgs: [], A: { ...BLANK, q: {}, qs: [], owned: [] } };
@@ -810,7 +824,7 @@ let S = { view: 'home', step: 'problem', qi: 0, msgs: [], A: { ...BLANK, q: {}, 
   const qi = Number.isInteger(s.qi) && s.qi >= 0 && s.qi < A.qs.length ? s.qi : 0;
   const msgs = s.msgs.filter(m => m && (m.r === 'bot' || m.r === 'me') && (typeof m.t === 'string' || m.k)).slice(-60);
   const finished = s.step === 'done';
-  S = { view: s.view === 'chat' && msgs.length && !finished ? 'chat' : 'home', step: finished ? 'problem' : s.step, qi, msgs: finished ? [] : msgs, A: finished ? blankKeepContact(A) : A };
+  S = { view: s.view === 'chat' && msgs.length && !finished ? 'chat' : 'home', step: finished ? 'problem' : s.step, qi, msgs: finished ? [] : msgs, A: finished ? blankKeepContact(A) : A, cid: !finished && typeof s.cid === 'string' ? s.cid : '', csec: !finished && typeof s.csec === 'string' ? s.csec : '' };
   if (S.step === 'q' && (!A.profil || !A.qs.length)) S.step = 'cat';
   if (S.step === 'problem') S.view = 'home';
 })();
@@ -901,6 +915,21 @@ async function ai(kind, payload) {
     const j = await r.json(); return typeof j.text === 'string' && j.text.trim() ? j.text.trim().slice(0, 600) : null;
   } catch (e) { return null; } finally { clearTimeout(t); }
 }
+/* ——— Every conversation is saved for the team (only through a database function, with a secret per conversation) ——— */
+const rnd = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+const newConversationId = () => ({ cid: rnd(), csec: rnd() + rnd() });
+let saveConvT = null;
+function saveConversation(now) {
+  if (!DB || !S.cid || !S.csec) return;
+  clearTimeout(saveConvT);
+  const run = () => {
+    const A = S.A, msgs = S.msgs.map(m => m.k === 'diag' && m.d ? { r: 'bot', t: `[Estimation affichée : ${euro(m.d.total)} par mois]` } : m.k === 'reco' && m.d ? { r: 'bot', t: `[Recommandation : ${m.d.title}]` } : m.k === 'done' ? { r: 'bot', t: '[Demande de rappel envoyée]' } : !m.k && typeof m.t === 'string' ? { r: m.r, t: m.t.slice(0, 2500) } : null).filter(Boolean).slice(-100);
+    if (!msgs.length) return;
+    fetch(DB.url + '/rest/v1/rpc/save_conversation', { method: 'POST', keepalive: true, headers: { apikey: DB.key, Authorization: 'Bearer ' + DB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: S.cid, p_secret: S.csec, p_messages: msgs, p_metier: A.type || A.metierConnu || '', p_ville: A.ville || '', p_commerce: A.commerce || '', p_lead: S.step === 'done' || !!A.telChat }) }).catch(() => {});
+  };
+  if (now) run(); else saveConvT = setTimeout(run, 1200);
+}
+
 /* ——— Free conversation with Caia (streamed while it is written) ——— */
 // From the second answer on, a card offers the call back once, right under the answer.
 function offerCall() {
@@ -920,7 +949,7 @@ const quota = {
 async function chatReply() {
   const hist = S.msgs.filter(m => !m.k && typeof m.t === 'string').slice(-16).map(m => ({ role: m.r === 'me' ? 'user' : 'assistant', content: m.t }));
   const lastUser = [...S.msgs].reverse().find(m => m.r === 'me' && !m.k);
-  const ctx = [S.A.type && 'métier : ' + S.A.type, S.A.ville && 'ville : ' + S.A.ville, S.A.commerce && 'nom : ' + S.A.commerce].filter(Boolean).join(', ');
+  const A0 = S.A, ctx = [A0.prenom && 'prénom : ' + A0.prenom, (A0.type || A0.metierConnu) && 'métier : ' + (A0.type || A0.metierConnu), A0.ville && 'ville : ' + A0.ville, A0.commerce && 'nom du commerce : ' + A0.commerce, A0.dejaRappel && 'il a déjà demandé à Nathan de le rappeler lors d’une visite précédente : accueille-le comme quelqu’un que tu connais'].filter(Boolean).join(', ');
   const th = $('#thread');
   if (LIVE && th) {
     const ty = document.createElement('div'); ty.className = 'msg bot new typing'; ty.innerHTML = '<span class="mini" aria-hidden="true">c</span><div class="bub" aria-label="Caia écrit"><i></i><i></i><i></i></div>';
@@ -928,7 +957,7 @@ async function chatReply() {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
     let text = '', el = null;
     try {
-      const r = await fetch('/api/caia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'chat', messages: hist, context: ctx, turn: S.msgs.filter(m => m.ai).length + 1, lead: !!S.A.telChat || S.step === 'done' }), signal: ctl.signal });
+      const r = await fetch('/api/caia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'chat', messages: hist, context: ctx, turn: S.msgs.filter(m => m.ai).length + 1, lead: !!S.A.telChat || !!S.A.dejaRappel || S.step === 'done' }), signal: ctl.signal });
       if (r.ok && r.body && /^text\/plain/.test(r.headers.get('content-type') || '')) {
         const rd = r.body.getReader(), dec = new TextDecoder();
         for (;;) {
@@ -991,6 +1020,7 @@ function homeView() {
       </form>
       <div class="ideas" id="ideas" aria-label="Exemples">${SECTORS[0][3].map((t, i) => `<button type="button" class="chip rp" style="--i:${i}" data-idea="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <p class="micro">Gratuit · Sans inscription · Réponse immédiate</p>
+      <p class="micro-legal">Vos échanges sont enregistrés pour vous répondre et améliorer Caia. <a href="#mentions" data-legal>En savoir plus</a></p>
     </div></section>
 
     <section class="how"><div class="wrap">
@@ -1037,7 +1067,7 @@ function homeView() {
     <details class="legal"><summary>Mentions légales et confidentialité</summary><div class="legal-body">
       <p><b>Éditeur du site</b> : CAIA, SAS au capital de 1${NB}000${NB}€, en cours d’immatriculation. Directeur de la publication : Nathan Moulin. Contact : <a href="mailto:nathanmoulin75@gmail.com">nathanmoulin75@gmail.com</a>.</p>
       <p><b>Hébergement</b> : site hébergé par Netlify, Inc., 512 2nd Street, Suite 200, San Francisco, CA 94107, États-Unis (netlify.com). Données des demandes hébergées par Supabase, Inc. (supabase.com).</p>
-      <p><b>Vos données</b> : les informations que vous saisissez servent uniquement à vous rappeler et à préparer une proposition adaptée. Les messages que vous écrivez à l’assistant peuvent être traités par un service d’intelligence artificielle pour vous répondre, et notre équipe peut s’aider de ces outils pour préparer votre proposition. Vos données ne sont jamais vendues. Elles sont conservées au plus 3 ans après notre dernier échange.</p>
+      <p><b>Vos données</b> : vos échanges avec Caia sont enregistrés pour vous répondre, améliorer Caia et, si vous laissez vos coordonnées, vous rappeler et vous proposer des services utiles à votre commerce. Les messages que vous écrivez sont traités par un service d’intelligence artificielle (Anthropic) pour générer les réponses. Vos données ne sont jamais vendues. Les conversations sans coordonnées sont conservées au plus 12 mois, les autres au plus 3 ans après notre dernier échange.</p>
       <p><b>Vos droits</b> : vous pouvez demander l’accès, la correction ou la suppression de vos données à tout moment en écrivant à <a href="mailto:nathanmoulin75@gmail.com">nathanmoulin75@gmail.com</a>. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
     </div></details>
   </footer>`;
@@ -1055,6 +1085,7 @@ function homeView() {
     bindIdeas();
   }));
   bindIdeas();
+  const lg = app.querySelector('[data-legal]'); if (lg) lg.addEventListener('click', e => { e.preventDefault(); const d = app.querySelector('details.legal'); if (d) { d.open = true; d.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } });
   app.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => { b.classList.add('picked'); setTimeout(() => startChat(b.dataset.ask), reduce ? 0 : 200); }));
   app.querySelector('[data-focus]').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); setTimeout(() => ta.focus({ preventScroll: true }), reduce ? 0 : 500); });
   app.querySelector('.egg').addEventListener('click', openTeam);
@@ -1199,7 +1230,7 @@ function dock(err) {
 /* ——— Conversation flow ——— */
 async function startChat(text) {
   if (busy) return;
-  S = { view: 'chat', step: 'problem', qi: 0, msgs: [], A: blankKeepContact(S.A) };
+  S = { view: 'chat', step: 'problem', qi: 0, msgs: [], A: blankKeepContact(S.A), ...newConversationId() };
   save(); go('chat', true);
   await sleep(250);
   answer(text);
@@ -1286,6 +1317,7 @@ async function answer(v) {
       await th.done();
       if (!ok) { await say('La demande n’est pas partie. Vérifiez votre connexion, puis réessayez : rien n’est perdu.'); S.step = 'retry'; }
       else {
+        A.dejaRappel = '1';
         const when = callWhen(), slot = A.creneau && A.creneau !== 'Peu importe' ? `, plutôt ${A.creneau.toLowerCase()}` : '';
         const msg = { r: 'bot', k: 'done', t: `C’est noté, ${A.prenom}.`, sub: `Je vous appelle ${when}${slot}, au ${A.telephone}, avec une proposition pour ${A.commerce}. Nathan, Caia.${LIVE || DB ? '' : ' (Aperçu : rien n’est envoyé.)'}` };
         S.msgs.push(msg); S.step = 'done'; save();
@@ -1294,6 +1326,7 @@ async function answer(v) {
     }
   } finally {
     busy = false; save(); progress(); if (S.view === 'chat') dock(err);
+    saveConversation(S.step === 'done');
   }
 }
 async function diagnose() {
@@ -1640,6 +1673,7 @@ function openTeam() {
 
   /* ——— State ——— */
   let rows = [], sel = null, tab = 'analyse', filter = 'tous', q = '', demo = false, mode = null;
+  let space = 'demandes', convs = [], convsLoaded = false, csel = null, cfilter = 'toutes', cq = '';
 
   /* ——— Login ——— */
   function loginView(err) {
@@ -1672,6 +1706,15 @@ function openTeam() {
   }
   // Pulls new requests. Silent mode (every 30 s, or when you come back to the tab) only repaints if something changed.
   async function refresh(silent) {
+    if (space === 'conversations') {
+      const csig = () => convs.map(c => c.id + c.updated_at + c.avis).join(), b0 = csig();
+      try { await loadConvs(); } catch (e) { if (!silent) toast('Impossible de charger les conversations'); return; }
+      if (!app.querySelector('#shell')) return;
+      const ch = csig() !== b0;
+      if (!silent) { convKpis(); convList(); convDetail(); toast(ch ? 'Nouvelles conversations chargées' : 'À jour'); }
+      else if (ch) { convKpis(); convList(); }
+      return;
+    }
     const sig = () => rows.map(r => r.id + r.statut + (r.rappel_le || '') + (r.supprime_le || '')).join();
     const before = sig();
     try { if (demo) rows = demoRows(); else await load(); }
@@ -1684,7 +1727,7 @@ function openTeam() {
   const tick = setInterval(() => { if (!root.isConnected) { clearInterval(tick); return; } refresh(true); }, 30000);
   const onBack = () => { if (!root.isConnected) { document.removeEventListener('visibilitychange', onBack); return; } if (!document.hidden) refresh(true); };
   document.addEventListener('visibilitychange', onBack);
-  function logout() { store.del(SKEY); session = null; rows = []; sel = null; demo = false; loginView(); }
+  function logout() { store.del(SKEY); session = null; rows = []; sel = null; demo = false; space = 'demandes'; convs = []; convsLoaded = false; csel = null; loginView(); }
   async function load() {
     try { rows = await api('demandes?select=*&order=created_at.desc&limit=2000'); }
     catch (e) { throw new Error('load'); }
@@ -1692,9 +1735,103 @@ function openTeam() {
   }
 
   /* ——— Shell ——— */
-  function shell() {
+  /* ——— Two spaces: requests (people who asked to be called) and every conversation with Caia ——— */
+  const switcher = () => `<div class="space" role="tablist" aria-label="Espace">${[['demandes', 'Demandes'], ['conversations', 'Conversations']].map(([k, l]) => `<button role="tab" data-space="${k}" aria-selected="${space === k}">${l}</button>`).join('')}</div>`;
+  function bindSwitcher() {
+    app.querySelectorAll('[data-space]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.space === space) return;
+      space = b.dataset.space;
+      if (space === 'conversations' && !convsLoaded) { try { await loadConvs(); } catch (e) { toast('Impossible de charger les conversations'); space = 'demandes'; return; } }
+      shell();
+    }));
+  }
+  const DEMO_CONVS = [
+    { id: 'cv1', demo: true, updated_at: hoursAgo(0.5), created_at: hoursAgo(0.6), metier: 'Pizzeria', ville: 'Lille', commerce: '', nb_questions: 2, a_laisse_numero: true, avis: '', notes: '', messages: [{ r: 'me', t: 'Comment payer moins de commission à Uber Eats ?' }, { r: 'bot', t: 'Sur une pizzeria, Uber garde en général 25 à 30 %… (exemple)' }, { r: 'me', t: 'Je fais environ 150 commandes par mois' }, { r: 'bot', t: 'Ça fait près de 900 € par mois… Nathan peut vous l’installer cette semaine. (exemple)' }, { r: 'bot', t: '[Demande de rappel envoyée]' }] },
+    { id: 'cv2', demo: true, updated_at: hoursAgo(3), created_at: hoursAgo(3.1), metier: '', ville: '', commerce: '', nb_questions: 1, a_laisse_numero: false, avis: '', notes: '', messages: [{ r: 'me', t: 'Comment avoir plus d’avis Google ?' }, { r: 'bot', t: 'Le plus efficace : demander l’avis au bon moment… (exemple)' }] },
+    { id: 'cv3', demo: true, updated_at: hoursAgo(30), created_at: hoursAgo(30.2), metier: 'Coiffeur', ville: 'Nantes', commerce: '', nb_questions: 3, a_laisse_numero: false, avis: 'a_ameliorer', notes: 'A décroché après la 3e réponse : trop longue ?', messages: [{ r: 'me', t: 'Trop de rendez-vous non honorés' }, { r: 'bot', t: 'Un acompte à la réservation… (exemple)' }] },
+  ];
+  async function loadConvs() {
+    if (demo) { const pt = store.get('caia-demo-conv') || {}; convs = DEMO_CONVS.map(c => ({ ...c, ...(pt[c.id] || {}) })); }
+    else convs = await api('conversations?select=id,created_at,updated_at,metier,ville,commerce,premiere_question,messages,nb_questions,a_laisse_numero,avis,notes&order=updated_at.desc&limit=1000');
+    convsLoaded = true;
+  }
+  const firstQ = c => c.premiere_question || ((Array.isArray(c.messages) ? c.messages : []).find(m => m.r === 'me') || {}).t || '';
+  function convVisible() {
+    const t = cq.trim().toLowerCase();
+    return convs.filter(c => ({ toutes: true, numero: c.a_laisse_numero, sans: !c.a_laisse_numero, ameliorer: c.avis === 'a_ameliorer', bonnes: c.avis === 'bonne' }[cfilter])
+      && (!t || [c.metier, c.ville, c.commerce, ...(Array.isArray(c.messages) ? c.messages.map(m => m.t) : [])].join(' ').toLowerCase().includes(t)));
+  }
+  function convShell() {
     app.innerHTML = `<div class="shell" id="shell">
-      <header class="bar"><span class="logo">${wm()} <small>Équipe</small></span>
+      <header class="bar"><span class="logo">${wm()} <small>Équipe</small></span>${switcher()}
+        <div class="acts">${demo ? '<span class="pill p-demo">Aperçu, sans base de données</span>' : `<span class="who">${esc(session && session.email || '')}</span>`}
+          <button class="btn btn-line" id="rf" title="Actualiser">${icon(I.refresh)}<span>Actualiser</span></button>
+          <button class="btn btn-line" data-close title="Revenir au site">${icon(I.back)}<span>Site</span></button>
+          <button class="btn btn-line" id="lo" title="Se déconnecter">${icon(I.out)}<span>${demo ? 'Quitter' : 'Déconnexion'}</span></button></div></header>
+      <section class="kpis" id="kpis" aria-label="Chiffres clés"></section>
+      <div class="main"><aside class="list" aria-label="Conversations">
+        <div class="list-tools"><input class="input" id="qq" type="search" placeholder="Rechercher un métier, une ville, un mot" value="${esc(cq)}">
+          <div class="filters" role="group" aria-label="Filtrer">${[['toutes', 'Toutes'], ['numero', 'Numéro laissé'], ['sans', 'Sans numéro'], ['ameliorer', 'À améliorer'], ['bonnes', 'Bonnes']].map(([k, l]) => `<button data-f="${k}" aria-pressed="${cfilter === k}">${l}</button>`).join('')}</div></div>
+        <div class="rows" id="rows"></div></aside>
+        <section class="detail" id="detail" aria-live="polite"></section></div></div>`;
+    bindSwitcher();
+    $('#lo').addEventListener('click', logout);
+    $('#rf').addEventListener('click', () => refresh(false));
+    $('#qq').addEventListener('input', e => { cq = e.target.value; convList(); });
+    app.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => { cfilter = b.dataset.f; app.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', x === b)); convList(); }));
+    if (!csel && convs.length && innerWidth > 980) csel = convs[0].id;
+    convKpis(); convList(); convDetail();
+  }
+  function convKpis() {
+    const week = convs.filter(c => Date.now() - new Date(c.updated_at).getTime() < 7 * 86400000), leads = week.filter(c => c.a_laisse_numero).length;
+    const avgQ = week.length ? (week.reduce((t, c) => t + (Number(c.nb_questions) || 0), 0) / week.length).toFixed(1).replace('.', ',') : '0';
+    $('#kpis').innerHTML = `
+      <div class="kpi"><span>Conversations sur 7 jours</span><b>${week.length}</b></div>
+      <div class="kpi"><span>Numéros laissés (7 jours)</span><b class="money">${leads}${week.length ? ` <small>· ${Math.round(leads / week.length * 100)} %</small>` : ''}</b></div>
+      <div class="kpi"><span>Questions par conversation</span><b>${avgQ}</b></div>
+      <div class="kpi"><span>À améliorer</span><b>${convs.filter(c => c.avis === 'a_ameliorer').length}</b></div>`;
+  }
+  function convList() {
+    const v = convVisible(), host = $('#rows');
+    if (!v.length) { host.innerHTML = `<p class="empty">${convs.length ? 'Aucune conversation ne correspond.' : 'Aucune conversation pour l’instant. Elles apparaîtront ici dès qu’un commerçant parlera à Caia.'}</p>`; return; }
+    host.innerHTML = v.map(c => `<button class="item" data-id="${esc(c.id)}" aria-current="${c.id === csel}">
+      <span class="t">${esc(c.metier || 'Métier inconnu')}${c.ville ? ' · ' + esc(c.ville) : ''}</span><span class="e">${Number(c.nb_questions) || 0} q.</span>
+      <span class="s">${esc(firstQ(c).slice(0, 90))} · ${esc(ago(c.updated_at))}</span>
+      <span class="pills">${c.demo ? '<span class="pill p-demo">Exemple</span>' : ''}${c.a_laisse_numero ? '<span class="pill p-signe">Numéro laissé</span>' : '<span class="pill p-cold">Sans numéro</span>'}${c.avis === 'bonne' ? '<span class="pill p-stat">Bonne</span>' : c.avis === 'a_ameliorer' ? '<span class="pill p-warm">À améliorer</span>' : ''}</span></button>`).join('');
+    host.querySelectorAll('.item').forEach(b => b.addEventListener('click', () => { csel = b.dataset.id; convList(); convDetail(); if (innerWidth <= 980) host.scrollTo(0, 0); }));
+  }
+  function convDetail() {
+    const c = convs.find(x => x.id === csel), host = $('#detail');
+    $('#shell').classList.toggle('has-sel', !!c);
+    if (!c) { host.innerHTML = '<p class="nodetail">Choisissez une conversation dans la liste.</p>'; return; }
+    const msgs = Array.isArray(c.messages) ? c.messages : [];
+    host.innerHTML = `<div class="d-head">
+        <button class="btn btn-line back" id="bk">${icon(I.back)}Liste</button>
+        <div class="d-top"><div><h2>${esc(c.metier || 'Métier inconnu')}${c.commerce ? ' · ' + esc(c.commerce) : ''} ${c.demo ? '<span class="pill p-demo">Exemple</span>' : ''}</h2>
+          <p>${esc([c.ville, new Date(c.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }), `${Number(c.nb_questions) || 0} question${(Number(c.nb_questions) || 0) > 1 ? 's' : ''}`, c.a_laisse_numero ? 'numéro laissé : voir l’onglet Demandes' : 'pas de numéro laissé'].filter(Boolean).join(' · '))}</p></div>
+          <div class="d-acts"><button class="btn btn-line" data-avis="bonne" aria-pressed="${c.avis === 'bonne'}">Bonne conversation</button><button class="btn btn-line" data-avis="a_ameliorer" aria-pressed="${c.avis === 'a_ameliorer'}">À améliorer</button></div></div>
+      </div>
+      <div class="panel">
+        <div class="notes conv-notes"><textarea id="cn" placeholder="Ce qui a marché, où il a décroché, la réponse que Caia aurait dû donner…">${esc(c.notes || '')}</textarea><p class="saved" id="csv2">Enregistrement automatique</p></div>
+        <div class="transcript">${msgs.map(m => /^\[.*\]$/.test(m.t || '') ? `<p class="tx-evt">${esc(m.t.slice(1, -1))}</p>` : `<div class="tx ${m.r === 'me' ? 'me' : 'bot'}"><b>${m.r === 'me' ? 'Commerçant' : 'Caia'}</b><p>${esc(m.t)}</p></div>`).join('')}</div>
+      </div>`;
+    $('#bk').addEventListener('click', () => { csel = null; convList(); convDetail(); });
+    host.querySelectorAll('[data-avis]').forEach(b => b.addEventListener('click', () => { const v = c.avis === b.dataset.avis ? '' : b.dataset.avis; saveConv(c, { avis: v }, v ? 'Avis enregistré' : 'Avis retiré').then(() => convDetail()); }));
+    const nt = host.querySelector('#cn'); let t;
+    nt.addEventListener('input', () => { clearTimeout(t); $('#csv2').textContent = 'Modifications en cours…'; t = setTimeout(() => saveConv(c, { notes: nt.value }, null).then(ok => { const sv = $('#csv2'); if (sv) sv.textContent = ok ? 'Enregistré' : 'Non enregistré, vérifiez la connexion'; }), 700); });
+  }
+  async function saveConv(c, patch, msg) {
+    const before = { ...c }; Object.assign(c, patch);
+    if (demo) { const m = store.get('caia-demo-conv') || {}; m[c.id] = { ...(m[c.id] || {}), ...patch }; store.set('caia-demo-conv', m); }
+    else { try { await api('conversations?id=eq.' + encodeURIComponent(c.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }); } catch (e) { Object.assign(c, before); toast('Non enregistré, vérifiez la connexion'); return false; } }
+    if (msg) toast(msg);
+    convKpis(); convList(); return true;
+  }
+
+  function shell() {
+    if (space === 'conversations') return convShell();
+    app.innerHTML = `<div class="shell" id="shell">
+      <header class="bar"><span class="logo">${wm()} <small>Équipe</small></span>${switcher()}
         <div class="acts">${demo ? '<span class="pill p-demo">Aperçu, sans base de données</span>' : `<span class="who">${esc(session && session.email || '')}</span>`}
           <button class="btn btn-line btn-add" id="add" title="Ajouter un commerçant">${icon(I.plus)}<span>Ajouter</span></button>
           <button class="btn btn-line" id="rf" title="Actualiser">${icon(I.refresh)}<span>Actualiser</span></button>
@@ -1707,6 +1844,7 @@ function openTeam() {
           <div class="filters" role="group" aria-label="Filtrer par statut">${[['tous', 'Toutes'], ['rappel', 'À rappeler aujourd’hui'], ...STATUTS, ['corbeille', 'Corbeille']].map(([k, l]) => `<button data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div></div>
         <div class="rows" id="rows"></div></aside>
         <section class="detail" id="detail" aria-live="polite"></section></div></div>`;
+    bindSwitcher();
     $('#lo').addEventListener('click', logout);
     $('#rf').addEventListener('click', () => refresh(false));
     $('#add').addEventListener('click', () => { sel = null; mode = 'add'; paintList(); paintDetail(); });
