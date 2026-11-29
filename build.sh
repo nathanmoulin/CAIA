@@ -41,3 +41,13 @@ fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("<!--STATIC_HOME-->", hom
 fs.unlinkSync("site/.seo-links.html");
 '
 echo "Built ./site for $SITE_URL"
+# Security policy: only our own scripts may run (the inline script is allowed by its fingerprint, recomputed at each build)
+node -e '
+const fs = require("fs"), crypto = require("crypto");
+const html = fs.readFileSync("site/index.html", "utf8");
+const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'"'"'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'"'"'`);
+let db = ""; try { db = new URL(fs.readFileSync("site/config.js", "utf8").match(/https:\/\/[^"'"'"']+/)[0]).origin; } catch (e) {}
+const csp = ["default-src '"'"'self'"'"'", `script-src '"'"'self'"'"' ${hashes.join(" ")}`, "style-src '"'"'self'"'"' '"'"'unsafe-inline'"'"' https://fonts.googleapis.com", "font-src https://fonts.gstatic.com", `connect-src '"'"'self'"'"' ${db}`.trim(), "img-src '"'"'self'"'"' data:", "object-src '"'"'none'"'"'", "base-uri '"'"'none'"'"'", "form-action '"'"'self'"'"'", "frame-ancestors '"'"'none'"'"'"].join("; ");
+fs.writeFileSync("site/_headers", `/*\n  Content-Security-Policy: ${csp}\n`);
+console.log("CSP: " + hashes.length + " script(s) autorisé(s)");
+'

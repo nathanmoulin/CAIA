@@ -13,7 +13,7 @@ Le site de Caia : le commerçant écrit ce qui coince, l'assistant lui pose 4 qu
 | `src/assets/` | Favicon, icône iPhone, image de partage (`og.png`). |
 | `build.sh` | Fabrique le site final dans `site/`, avec le référencement Google (titre, description, sitemap, robots, données structurées). |
 | `netlify.toml` | Dit à Netlify comment construire et publier le site. |
-| `supabase.sql` | Crée la base de données des demandes et ses règles de sécurité. |
+| `supabase.sql (puis supabase-mise-a-jour.sql)` | Crée la base de données des demandes et ses règles de sécurité. |
 
 **Accès à l'espace équipe** : cliquez sur le « i » du logo caia, tout en bas du site, ou ajoutez `#equipe` à l'adresse.
 

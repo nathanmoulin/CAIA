@@ -796,8 +796,6 @@ const STEPS = ['problem', 'free', 'cat', 'type', 'owned', 'q', 'consent', 'later
 // The offer. Prices per month, no commitment. Keys are shared with the team space.
 const SOL = { google: 'Fiche Google et avis', appels: 'Appels manqués → SMS', commande: 'Commande en ligne sans commission', rdv: 'Réservation en ligne avec acompte', fidelite: 'Carte de fidélité', stock: 'Commandes fournisseurs automatiques', site: 'Site internet', pub: 'Pub locale', reseaux: 'Réseaux sociaux', accueil: 'Accueil téléphonique', temps: 'Automatisations' };
 const SOL_ART = { google: 'votre fiche et vos avis Google', appels: 'le SMS automatique sur appel manqué', commande: 'la commande en ligne sans commission', rdv: 'la réservation en ligne avec acompte', fidelite: 'une carte de fidélité sur téléphone', stock: 'les commandes fournisseurs automatiques', site: 'un site pensé pour Google et pour l’IA', pub: 'une pub locale ciblée', reseaux: 'vos réseaux sociaux', accueil: 'l’accueil téléphonique', temps: 'les automatisations' };
-const PRICE = { google: 29, appels: 29, commande: 59, rdv: 29, fidelite: 39, stock: 39, site: 49, pub: 59, fetes: 49 };
-const SETUP_FEE = 149, FOUNDERS = 10; // one-off setup fee, offered to the first 10 shops
 // What we tell the shop owner to convince them, per solution.
 const PITCH = {
   google: () => ({ title: 'Une fiche Google complète, et plus d’avis chaque mois', pts: ['Horaires, photos et services toujours justes', 'Un QR code au comptoir et un SMS après passage pour récolter des avis', 'Un rapport chaque mois : appels, itinéraires, avis gagnés'], foot: 'Tout reste à votre nom.' }),
@@ -1249,7 +1247,7 @@ async function answer(v) {
       const ph = st !== 'problem' && v.match(PHONE_IN_TEXT), tel = ph && normPhone(ph[0]);
       if (tel) {
         A.telephone = tel; A.telChat = '1'; me(v.slice(0, 300)); dockOff();
-        await say(`Merci ! Nathan vous rappelle au ${tel}, sans engagement. Pour qu’il se prépare, c’est à quel prénom ?`, { wait: 300 });
+        await say(`Merci ! Nathan vous rappelle au ${tel}, uniquement au sujet de votre demande, sans engagement. Pour qu’il se prépare, c’est à quel prénom ?`, { wait: 300 });
         S.step = 'prenom'; return;
       }
       if (quota.left() <= 0) { me(v); dockOff(); await say('Vous avez posé beaucoup de questions aujourd’hui, merci ! Pour aller plus loin, le mieux est d’en parler directement avec Nathan : il vous rappelle, sans engagement.'); S.step = 'free'; return; }
@@ -1367,7 +1365,7 @@ async function submit() {
   const A = S.A, L = losses(), ps = A.reco ? A.reco.split(',').filter(k => SOL[k]) : A.track ? pistes() : [], q = A.q;
   const label = (qid, v) => { const o = QS[qid] && optsOf(QS[qid], A).find(x => x[1] === v); return o ? o[0] : ''; };
   const deja = [...OWNED.filter(o => owns(A, o[0])).map(o => o[1]), q.site != null && !owns(A, 'site') ? 'Site : ' + label('site', q.site) : '', q.platforms ? 'Uber Eats ou Deliveroo' : '', q.loyalty === 0.7 ? 'Carte de fidélité papier' : q.loyalty === 0.3 ? 'Fidélité sur téléphone' : '', q.post != null ? 'Réseaux : ' + label('post', q.post) : ''].filter(Boolean).join(', ');
-  const conversation = S.msgs.filter(m => !m.k && typeof m.t === 'string').slice(-24).map(m => (m.r === 'me' ? 'Commerçant : ' : 'Caia : ') + m.t.slice(0, 1200));
+  const conversation = S.msgs.filter(m => !m.k && typeof m.t === 'string').slice(-16).map(m => (m.r === 'me' ? 'Commerçant : ' : 'Caia : ') + m.t.slice(0, 700));
   const detail = { conversation, profil: A.profil, parcours: A.track, deja: A.owned, items: L.items.map(({ k, label: l, v, sol }) => ({ k, label: l, v, sol })), hyp: L.hyp, reponses: Object.fromEntries(Object.entries(q).map(([k, v]) => [k, label(k, v)])) };
   const clients = q.clients ?? null;
   const payload = {
@@ -1454,7 +1452,6 @@ function openTeam() {
   setTimeout(() => { const f = root.querySelector('input, button'); if (f) f.focus({ preventScroll: true }); }, 60);
   /* ——— Settings you may change ——— */
   // Monthly prices used to build the offer and the ROI in the analysis. Adjust to your real prices.
-  // Same prices as the public site (PRICE): change both together.
   const PRIX = { google: 29, appels: 29, commande: 59, rdv: 29, fidelite: 39, stock: 39, fetes: 49, site: 49, pub: 59, reseaux: 249, accueil: 79, temps: 29 };
   const PRODUITS = {
     google: 'Fiche Google et avis (QR code, SMS après passage, rapport mensuel)',
@@ -1548,9 +1545,10 @@ function openTeam() {
   function money(d) {
     // New requests carry the exact lines shown to the shop owner; older ones are rebuilt from the raw answers.
     let det = d.detail; if (typeof det === 'string') { try { det = JSON.parse(det); } catch { det = null; } }
-    if (det && Array.isArray(det.items)) {
-      const items = det.items.map(i => ({ label: String(i.label || ''), v: Number(i.v) || 0 })).sort((x, y) => y.v - x.v);
-      return { items, total: items.reduce((t, i) => t + i.v, 0), has: items.length > 0, reponses: det.reponses || {} };
+    const plain = o => o && typeof o === 'object' && !Array.isArray(o);
+    if (plain(det) && Array.isArray(det.items)) {
+      const items = det.items.filter(plain).map(i => ({ label: String(i.label || ''), v: Math.max(0, Math.min(1e6, Number(i.v) || 0)) })).sort((x, y) => y.v - x.v);
+      return { items, total: items.reduce((t, i) => t + i.v, 0), has: items.length > 0, reponses: plain(det.reponses) ? det.reponses : {} };
     }
     const n = k => Number(d[k]) || 0;
     const items = [
@@ -1563,7 +1561,10 @@ function openTeam() {
   const QLABEL = { tempsCmd: 'Temps sur les commandes fournisseurs / semaine', fournisseurs: 'Nombre de fournisseurs', pertes: 'Invendus et ruptures / semaine', modeCmd: 'Passe ses commandes', site: 'Site internet', rank: 'Position sur Google', ia: 'Cité par ChatGPT', nouveaux: 'Nouveaux clients par mois', clients: 'Clients différents par mois', visits: 'Passages par jour', loyalty: 'Carte de fidélité', relance: 'Relance les clients', post: 'Publie sur les réseaux', pub: 'Pub sponsorisée', platforms: 'Commandes en plateforme par mois', direct: 'Commande en ligne en direct', noshow: 'Absences par semaine', booking: 'Prise de rendez-vous', calls: 'Appels manqués par semaine', motif: 'Motif des appels', google: 'Présence sur Google' };
   const keysOf = d => String(d.pistes || '').split(',').map(s => s.trim()).filter(k => PRODUITS[k]);
   const has = (d, txt) => String(d.soucis || '').includes(txt) || String(d.deja_en_place || '').includes(txt);
-  function analyse(d) {
+  // A malformed row must never break the whole team space.
+  const SAFE = { m: { items: [], total: 0, has: false, reponses: {} }, score: 0, temp: ['Froid', 'p-cold', 'var(--cold)'], why: ['Demande illisible'], offer: [], cost: 0, gain: 0, objections: [] };
+  function analyse(d) { try { return analyseRow(d); } catch (e) { return SAFE; } }
+  function analyseRow(d) {
     const m = money(d), why = [];
     let s = Math.min((m.has ? m.total : Number(d.estimation_mois) || 0) / 800, 1) * 45;
     why.push(`Pertes estimées : ${euro(m.has ? m.total : d.estimation_mois)} par mois`);
@@ -1585,7 +1586,7 @@ function openTeam() {
       ['« Ça touche à ma ligne ou à ma caisse ? »', 'Non. Le montrer devant lui : appeler son numéro, il ne décroche pas, le SMS arrive sur ton téléphone.'],
       ['« Ton chiffre est gonflé. »', '« Divisez-le par deux si vous voulez : un seul client récupéré par mois paie déjà l’abonnement. »'],
       ['« Je suis engagé combien de temps ? »', 'Aucun engagement : il paie le mois, il juge, il arrête en un message. Jamais de location financière. Le domaine, la fiche et les contenus restent à son nom.'],
-      ['« Vous avez déjà des clients ? »', `Être honnête : on démarre. C’est pour ça que la mise en place et le premier mois sont offerts aux ${FOUNDERS} premiers, en échange d’un avis si ça marche.`],
+      ['« Vous avez déjà des clients ? »', `Être honnête : on démarre. C’est pour ça que la mise en place et le premier mois sont offerts aux 10 premiers, en échange d’un avis si ça marche.`],
       ['« J’ai déjà ce qu’il faut. »', 'Ne jamais revendre ce qu’il a. Demander ce qui lui prend le plus de temps aujourd’hui, et ne proposer que ce qui manque.'],
       ['« C’est trop cher. »', gain ? `On parle de ${euro(cost)} par mois pour environ ${euro(gain)} récupérés selon ses propres chiffres. Proposer de mesurer ensemble après un mois.` : `Lui faire faire le diagnostic sur le site pendant l’appel (2 minutes) : il verra lui-même ce qu’il perd. Puis proposer de mesurer ensemble après un mois.`],
     ];
@@ -1731,7 +1732,7 @@ function openTeam() {
   const tick = setInterval(() => { if (!root.isConnected) { clearInterval(tick); return; } refresh(true); }, 30000);
   const onBack = () => { if (!root.isConnected) { document.removeEventListener('visibilitychange', onBack); return; } if (!document.hidden) refresh(true); };
   document.addEventListener('visibilitychange', onBack);
-  function logout() { store.del(SKEY); session = null; rows = []; sel = null; demo = false; space = 'demandes'; convs = []; convsLoaded = false; csel = null; loginView(); }
+  function logout() { if (DB && session && session.token) fetch(DB.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: DB.key, Authorization: 'Bearer ' + session.token } }).catch(() => {}); store.del(SKEY); session = null; rows = []; sel = null; demo = false; space = 'demandes'; convs = []; convsLoaded = false; csel = null; loginView(); }
   async function load() {
     try { rows = await api('demandes?select=*&order=created_at.desc&limit=2000'); }
     catch (e) { throw new Error('load'); }
@@ -1759,11 +1760,12 @@ function openTeam() {
     else convs = await api('conversations?select=id,created_at,updated_at,metier,ville,commerce,premiere_question,messages,nb_questions,a_laisse_numero,avis,notes&order=updated_at.desc&limit=1000');
     convsLoaded = true;
   }
-  const firstQ = c => c.premiere_question || ((Array.isArray(c.messages) ? c.messages : []).find(m => m.r === 'me') || {}).t || '';
+  const cmsgs = c => (Array.isArray(c.messages) ? c.messages : []).filter(m => m && typeof m === 'object' && typeof m.t === 'string');
+  const firstQ = c => String(c.premiere_question || (cmsgs(c).find(m => m.r === 'me') || {}).t || '');
   function convVisible() {
     const t = cq.trim().toLowerCase();
     return convs.filter(c => ({ toutes: true, numero: c.a_laisse_numero, sans: !c.a_laisse_numero, ameliorer: c.avis === 'a_ameliorer', bonnes: c.avis === 'bonne' }[cfilter])
-      && (!t || [c.metier, c.ville, c.commerce, ...(Array.isArray(c.messages) ? c.messages.map(m => m.t) : [])].join(' ').toLowerCase().includes(t)));
+      && (!t || [c.metier, c.ville, c.commerce, ...cmsgs(c).map(m => m.t)].join(' ').toLowerCase().includes(t)));
   }
   function convShell() {
     app.innerHTML = `<div class="shell" id="shell">
@@ -1808,7 +1810,7 @@ function openTeam() {
     const c = convs.find(x => x.id === csel), host = $('#detail');
     $('#shell').classList.toggle('has-sel', !!c);
     if (!c) { host.innerHTML = '<p class="nodetail">Choisissez une conversation dans la liste.</p>'; return; }
-    const msgs = Array.isArray(c.messages) ? c.messages : [];
+    const msgs = cmsgs(c);
     host.innerHTML = `<div class="d-head">
         <button class="btn btn-line back" id="bk">${icon(I.back)}Liste</button>
         <div class="d-top"><div><h2>${esc(c.metier || 'Métier inconnu')}${c.commerce ? ' · ' + esc(c.commerce) : ''} ${c.demo ? '<span class="pill p-demo">Exemple</span>' : ''}</h2>
