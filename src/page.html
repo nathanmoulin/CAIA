@@ -500,6 +500,16 @@ table.offer tr:last-child td { border-bottom: 0; }
 .tx p { margin: 0; white-space: pre-line; font-size: 14.5px; line-height: 1.5; }
 .tx-evt { justify-self: center; margin: 0; font-size: 12.5px; color: var(--muted); background: var(--tint); padding: 4px 10px; border-radius: 999px; }
 .conv-notes textarea { min-height: 90px; }
+.improve { padding: 16px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; max-width: 1100px; margin: 0 auto; }
+.imp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.imp-head h2 { margin: 0 0 4px; font-size: 22px; }
+.imp-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14.5px; color: var(--muted); margin-bottom: 10px; }
+.imp-stats b { color: var(--ink); font-size: 18px; }
+.improve h4 { margin: 12px 0 6px; font-size: 14px; }
+.improve ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; }
+.lesson { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.lesson div { display: grid; gap: 3px; }
+.lesson span { font-size: 13.5px; color: var(--muted); }
 .rappel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
 .rappel b { font-weight: 650; }
 .rappel > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1699,7 +1709,7 @@ function openTeam() {
       const em = $('#em').value.trim(), pw = $('#pw').value, le = $('#le'), b = e.target.querySelector('button');
       if (!em || !pw) { le.textContent = 'Indiquez votre e-mail et votre mot de passe.'; le.hidden = false; return; }
       b.disabled = true; b.textContent = 'Connexion…';
-      try { await auth('password', { email: em, password: pw }); await load(); shell(); }
+      try { await auth('password', { email: em, password: pw }); await load(); shell(); autoAnalysis(); }
       catch (err) { b.disabled = false; b.textContent = 'Se connecter'; le.textContent = err.message === 'load' ? 'Connecté, mais ce compte n’a pas accès aux demandes. Ajoutez son e-mail dans la table « equipe ».' : 'E-mail ou mot de passe incorrect.'; le.hidden = false; }
     });
     setTimeout(() => $('#em') && $('#em').focus(), 50);
@@ -1732,7 +1742,7 @@ function openTeam() {
   const tick = setInterval(() => { if (!root.isConnected) { clearInterval(tick); return; } refresh(true); }, 30000);
   const onBack = () => { if (!root.isConnected) { document.removeEventListener('visibilitychange', onBack); return; } if (!document.hidden) refresh(true); };
   document.addEventListener('visibilitychange', onBack);
-  function logout() { if (DB && session && session.token) fetch(DB.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: DB.key, Authorization: 'Bearer ' + session.token } }).catch(() => {}); store.del(SKEY); session = null; rows = []; sel = null; demo = false; space = 'demandes'; convs = []; convsLoaded = false; csel = null; loginView(); }
+  function logout() { rapports = []; lecons = []; if (DB && session && session.token) fetch(DB.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: DB.key, Authorization: 'Bearer ' + session.token } }).catch(() => {}); store.del(SKEY); session = null; rows = []; sel = null; demo = false; space = 'demandes'; convs = []; convsLoaded = false; csel = null; loginView(); }
   async function load() {
     try { rows = await api('demandes?select=*&order=created_at.desc&limit=2000'); }
     catch (e) { throw new Error('load'); }
@@ -1741,12 +1751,13 @@ function openTeam() {
 
   /* ——— Shell ——— */
   /* ——— Two spaces: requests (people who asked to be called) and every conversation with Caia ——— */
-  const switcher = () => `<div class="space" role="tablist" aria-label="Espace">${[['demandes', 'Demandes'], ['conversations', 'Conversations']].map(([k, l]) => `<button role="tab" data-space="${k}" aria-selected="${space === k}">${l}</button>`).join('')}</div>`;
+  const switcher = () => `<div class="space" role="tablist" aria-label="Espace">${[['demandes', 'Demandes'], ['conversations', 'Conversations'], ['ameliorer', 'Améliorer']].map(([k, l]) => `<button role="tab" data-space="${k}" aria-selected="${space === k}">${l}</button>`).join('')}</div>`;
   function bindSwitcher() {
     app.querySelectorAll('[data-space]').forEach(b => b.addEventListener('click', async () => {
       if (b.dataset.space === space) return;
       space = b.dataset.space;
-      if (space === 'conversations' && !convsLoaded) { try { await loadConvs(); } catch (e) { toast('Impossible de charger les conversations'); space = 'demandes'; return; } }
+      if ((space === 'conversations' || space === 'ameliorer') && !convsLoaded) { try { await loadConvs(); } catch (e) { toast('Impossible de charger les conversations'); space = 'demandes'; return; } }
+      if (space === 'ameliorer') { try { await loadImprove(); } catch (e) { toast('Impossible de charger les rapports'); } }
       shell();
     }));
   }
@@ -1834,8 +1845,111 @@ function openTeam() {
     convKpis(); convList(); return true;
   }
 
+  /* ——— Weekly improvement: an AI rereads the week's conversations, writes a report and proposes lessons ——— */
+  let rapports = [], lecons = [], analysing = false;
+  const DEMO_REPORT = { id: 'r-demo', created_at: hoursAgo(20), periode: 'Exemple', stats: { conversations: 3, numeros: 1, taux: 33, questions_moyennes: 2 }, contenu: { resume: 'Exemple de rapport : les commerçants posent surtout des questions sur Uber Eats et les avis Google. Ceux qui laissent leur numéro le font après une réponse chiffrée.', questions_frequentes: ['Comment payer moins de commission à Uber Eats ?', 'Comment avoir plus d’avis Google ?'], decrochages: ['Après une réponse trop longue, sans chiffre'], lecons: [{ texte: 'Toujours donner un chiffre en euros dans la première réponse.', pourquoi: 'Les conversations avec un chiffre mènent plus souvent au rappel.' }] } };
+  async function loadImprove() {
+    if (demo) { rapports = [DEMO_REPORT]; lecons = store.get('caia-demo-lecons') || []; return; }
+    rapports = await api('rapports?select=*&order=created_at.desc&limit=6');
+    lecons = await api('lecons?select=*&order=created_at.desc&limit=50');
+  }
+  async function askAI(body) {
+    await api('equipe?select=email&limit=1'); // refreshes the session if needed
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await fetch('/api/caia', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token }, body: JSON.stringify(body) });
+      if (r.status === 429) { await new Promise(res => setTimeout(res, 8000)); continue; }
+      if (!r.ok) throw new Error('IA ' + r.status);
+      return r.json();
+    }
+    throw new Error('IA occupée');
+  }
+  async function runAnalysis(auto) {
+    if (analysing || demo) { if (demo && !auto) toast('Aperçu : l’analyse marche une fois la base branchée'); return; }
+    analysing = true; paintImproveIfOpen();
+    try {
+      await loadConvs();
+      const week = convs.filter(c => Date.now() - new Date(c.updated_at).getTime() < 7 * 86400000);
+      if (!week.length) { if (!auto) toast('Pas de conversation cette semaine'); return; }
+      const todo = week.filter(c => !c.avis).slice(0, 40);
+      for (let i = 0; i < todo.length; i += 5) {
+        if (!auto) toast(`Relecture des conversations… ${Math.min(i + 5, todo.length)}/${todo.length}`);
+        const batch = todo.slice(i, i + 5);
+        const out = await askAI({ kind: 'review', conversations: batch.map(c => ({ id: c.id, metier: c.metier || '', lead: !!c.a_laisse_numero, messages: cmsgs(c) })) });
+        for (const a of (out && Array.isArray(out.avis) ? out.avis : [])) {
+          const c = convs.find(x => x.id === a.id);
+          if (c && !c.avis && (a.avis === 'bonne' || a.avis === 'a_ameliorer')) await saveConv(c, { avis: a.avis, notes: c.notes || ('IA : ' + String(a.note || '').slice(0, 200)) }, null);
+        }
+      }
+      const leads = week.filter(c => c.a_laisse_numero).length;
+      const stats = { conversations: week.length, numeros: leads, taux: Math.round(leads / week.length * 100), questions_moyennes: +(week.reduce((t, c) => t + (Number(c.nb_questions) || 0), 0) / week.length).toFixed(1) };
+      const notes = week.filter(c => c.avis || c.notes).map(c => `${c.metier || 'Métier inconnu'} · ${c.a_laisse_numero ? 'numéro laissé' : 'sans numéro'} · ${c.avis === 'bonne' ? 'bonne' : c.avis === 'a_ameliorer' ? 'à améliorer' : 'sans avis'} : ${c.notes || ''} · question : ${firstQ(c).slice(0, 120)}`);
+      const contenu = await askAI({ kind: 'synthese', stats, notes, lecons: lecons.filter(l => l.active).map(l => l.texte) });
+      const d = new Date(), monday = new Date(d); monday.setDate(d.getDate() - 6);
+      const saved = await api('rapports', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ periode: `Du ${monday.toLocaleDateString('fr-FR')} au ${d.toLocaleDateString('fr-FR')}`, stats, contenu }) });
+      rapports.unshift(Array.isArray(saved) ? saved[0] : saved);
+      toast('Rapport de la semaine prêt, dans l’onglet Améliorer');
+    } catch (e) { if (!auto) toast('Analyse impossible pour l’instant, réessayez plus tard'); }
+    finally { analysing = false; paintImproveIfOpen(); }
+  }
+  // Runs by itself when the team space opens, if the last report is more than 7 days old.
+  async function autoAnalysis() {
+    if (demo || !DB) return;
+    try {
+      if (!rapports.length) rapports = await api('rapports?select=id,created_at&order=created_at.desc&limit=1');
+      const last = rapports[0] && new Date(rapports[0].created_at).getTime();
+      if (!last || Date.now() - last > 7 * 86400000) { lecons = await api('lecons?select=*&order=created_at.desc&limit=50'); runAnalysis(true); }
+    } catch (e) {}
+  }
+  function paintImproveIfOpen() { if (space === 'ameliorer' && app.querySelector('#improve')) paintImprove(); }
+  function improveShell() {
+    app.innerHTML = `<div class="shell" id="shell">
+      <header class="bar"><span class="logo">${wm()} <small>Équipe</small></span>${switcher()}
+        <div class="acts">${demo ? '<span class="pill p-demo">Aperçu, sans base de données</span>' : `<span class="who">${esc(session && session.email || '')}</span>`}
+          <button class="btn btn-line" data-close title="Revenir au site">${icon(I.back)}<span>Site</span></button>
+          <button class="btn btn-line" id="lo" title="Se déconnecter">${icon(I.out)}<span>${demo ? 'Quitter' : 'Déconnexion'}</span></button></div></header>
+      <section class="improve" id="improve"></section></div>`;
+    bindSwitcher();
+    $('#lo').addEventListener('click', logout);
+    paintImprove();
+  }
+  function paintImprove() {
+    const host = $('#improve'), r = rapports[0], c = (r && r.contenu) || {}, st = (r && r.stats) || {};
+    const list = a => Array.isArray(a) && a.length ? `<ul>${a.slice(0, 8).map(x => `<li>${esc(String(x))}</li>`).join('')}</ul>` : '<p class="hint">Rien de particulier.</p>';
+    const activeTexts = lecons.filter(l => l.active).map(l => l.texte);
+    const proposed = Array.isArray(c.lecons) ? c.lecons.filter(l => l && typeof l.texte === 'string') : [];
+    host.innerHTML = `
+      <div class="imp-head"><div><h2>Améliorer Caia</h2><p class="hint">Chaque semaine, une IA relit les conversations, les note, et propose des leçons. Tu choisis lesquelles Caia applique.</p></div>
+        <button class="btn btn-ui" id="run" ${analysing ? 'disabled' : ''}>${analysing ? 'Analyse en cours…' : 'Analyser la semaine maintenant'}</button></div>
+      ${r ? `<div class="box"><h3>Rapport · ${esc(r.periode || new Date(r.created_at).toLocaleDateString('fr-FR'))}</h3>
+        <div class="imp-stats"><span><b>${Number(st.conversations) || 0}</b> conversations</span><span><b>${Number(st.numeros) || 0}</b> numéros laissés</span><span><b>${Number(st.taux) || 0} %</b> de conversion</span><span><b>${esc(String(st.questions_moyennes ?? 0).replace('.', ','))}</b> questions en moyenne</span></div>
+        <p>${esc(String(c.resume || ''))}</p>
+        <div class="grid2"><div><h4>Questions fréquentes</h4>${list(c.questions_frequentes)}</div><div><h4>Où ils décrochent</h4>${list(c.decrochages)}</div></div></div>
+      <div class="box"><h3>Leçons proposées</h3>${proposed.length ? proposed.map((l, i) => { const on = activeTexts.includes(l.texte); return `<div class="lesson"><div><b>${esc(l.texte)}</b><span>${esc(String(l.pourquoi || ''))}</span></div><button class="btn ${on ? 'btn-line' : 'btn-ui'}" data-apply="${i}" ${on ? 'disabled' : ''}>${on ? 'Active' : 'Activer'}</button></div>`; }).join('') : '<p class="hint">Aucune leçon proposée cette semaine.</p>'}</div>`
+      : `<div class="box"><p class="hint">Pas encore de rapport. ${analysing ? 'La première analyse est en cours.' : 'Clique sur « Analyser la semaine maintenant » dès que tu as quelques conversations.'}</p></div>`}
+      <div class="box"><h3>Leçons actives (Caia les applique)</h3>${lecons.filter(l => l.active).length ? lecons.filter(l => l.active).map(l => `<div class="lesson"><div><b>${esc(l.texte)}</b>${l.pourquoi ? `<span>${esc(l.pourquoi)}</span>` : ''}</div><button class="btn btn-line" data-off="${esc(l.id)}">Retirer</button></div>`).join('') : '<p class="hint">Aucune leçon active pour l’instant.</p>'}</div>`;
+    $('#run').addEventListener('click', () => runAnalysis(false));
+    host.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', async () => {
+      const l = proposed[+b.dataset.apply]; if (!l) return;
+      const row = { texte: String(l.texte).slice(0, 300), pourquoi: String(l.pourquoi || '').slice(0, 300), active: true };
+      try {
+        if (demo) { lecons.unshift({ ...row, id: 'l' + lecons.length + '-' + row.texte.length, created_at: new Date().toISOString() }); store.set('caia-demo-lecons', lecons); }
+        else { const saved = await api('lecons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) }); lecons.unshift(Array.isArray(saved) ? saved[0] : saved); }
+        toast('Leçon activée : Caia l’applique d’ici 5 minutes'); paintImprove();
+      } catch (e) { toast('Non enregistré, vérifiez la connexion'); }
+    }));
+    host.querySelectorAll('[data-off]').forEach(b => b.addEventListener('click', async () => {
+      const l = lecons.find(x => x.id === b.dataset.off); if (!l) return;
+      try {
+        if (!demo) await api('lecons?id=eq.' + encodeURIComponent(l.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ active: false }) });
+        l.active = false; if (demo) store.set('caia-demo-lecons', lecons);
+        toast('Leçon retirée'); paintImprove();
+      } catch (e) { toast('Non enregistré, vérifiez la connexion'); }
+    }));
+  }
+
   function shell() {
     if (space === 'conversations') return convShell();
+    if (space === 'ameliorer') return improveShell();
     app.innerHTML = `<div class="shell" id="shell">
       <header class="bar"><span class="logo">${wm()} <small>Équipe</small></span>${switcher()}
         <div class="acts">${demo ? '<span class="pill p-demo">Aperçu, sans base de données</span>' : `<span class="who">${esc(session && session.email || '')}</span>`}
@@ -2064,7 +2178,7 @@ function openTeam() {
 
   /* ——— Boot ——— */
   (async () => {
-    if (DB && session && session.token) { try { await load(); shell(); return; } catch (e) { store.del(SKEY); session = null; } }
+    if (DB && session && session.token) { try { await load(); shell(); autoAnalysis(); return; } catch (e) { store.del(SKEY); session = null; } }
     loginView();
   })();
 }

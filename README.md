@@ -9,7 +9,7 @@ Le site de Caia : le commerçant écrit ce qui coince, l'assistant lui pose 4 qu
 | `src/page.html` | Tout le site : textes, design, conversation et espace équipe. **C'est le fichier à modifier.** |
 | `netlify/functions/caia.mjs` | Les réponses de l'assistant par IA (Claude), côté serveur. |
 | `package.json` | La bibliothèque officielle d'Anthropic utilisée par la fonction. |
-| `src/config.js` | Les deux réglages de la base de données Supabase. |
+| `config/public.mjs` | Les deux réglages de la base de données Supabase. |
 | `src/assets/` | Favicon, icône iPhone, image de partage (`og.png`). |
 | `build.sh` | Fabrique le site final dans `site/`, avec le référencement Google (titre, description, sitemap, robots, données structurées). |
 | `netlify.toml` | Dit à Netlify comment construire et publier le site. |
@@ -38,7 +38,7 @@ Chaque modification envoyée sur GitHub met le site à jour toute seule, en une 
 2. Dans **SQL Editor**, collez `supabase.sql`. Remplacez `TON-EMAIL@exemple.fr` par l'e-mail de chaque membre de l'équipe, puis cliquez sur **Run**.
 3. **Authentication → Users → Add user** : créez votre identifiant et votre mot de passe, avec « Auto Confirm User » coché.
 4. **Authentication → Sign In / Providers** : désactivez **« Allow new users to sign up »**.
-5. **Project Settings → API** : copiez « Project URL » et la clé « anon public » dans `src/config.js`, puis envoyez la modification sur GitHub.
+5. **Project Settings → API** : copiez « Project URL » et la clé « anon public » dans `config/public.mjs`, puis envoyez la modification sur GitHub.
 
 La clé « anon » est faite pour être publique. La sécurité vient des règles de `supabase.sql` :
 - le site peut seulement **ajouter** des demandes ;

@@ -27,7 +27,7 @@ DESC="Caia, l’IA des commerçants : posez vos questions sur vos clients, avis 
   sed -n '/<\/style>/,$p' src/page.html | sed '1d'
   printf '</body>\n</html>\n'
 } > site/index.html
-cp src/config.js site/config.js
+node -e 'import("./config/public.mjs").then(m => require("fs").writeFileSync("site/config.js", "window.CAIA_CONFIG = " + JSON.stringify(m.default) + ";\n"))'
 cp src/assets/favicon.svg src/assets/og.png site/
 [ -f src/assets/apple-touch-icon.png ] && cp src/assets/apple-touch-icon.png site/
 printf 'User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' "$SITE_URL" > site/robots.txt

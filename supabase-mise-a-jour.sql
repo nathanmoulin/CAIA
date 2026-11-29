@@ -94,3 +94,38 @@ begin
 end $$;
 revoke all on function public.save_conversation(uuid, text, jsonb, text, text, text, boolean) from public;
 grant execute on function public.save_conversation(uuid, text, jsonb, text, text, text, boolean) to anon, authenticated;
+
+-- 4. Amélioration continue : rapports d'analyse et leçons validées par l'équipe.
+create table if not exists public.rapports (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  periode text not null default '',
+  stats jsonb not null default '{}',
+  contenu jsonb not null default '{}'
+);
+alter table public.rapports enable row level security;
+revoke all on public.rapports from anon;
+drop policy if exists "équipe : rapports" on public.rapports;
+create policy "équipe : rapports" on public.rapports for all to authenticated
+  using (exists (select 1 from public.equipe e where lower(e.email) = lower(auth.jwt() ->> 'email')))
+  with check (exists (select 1 from public.equipe e where lower(e.email) = lower(auth.jwt() ->> 'email')));
+grant select, insert, delete on public.rapports to authenticated;
+
+-- Leçons : règles courtes ajoutées aux consignes de Caia, seulement quand l'équipe les active.
+create table if not exists public.lecons (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  texte text not null check (char_length(texte) between 5 and 300),
+  pourquoi text not null default '',
+  active boolean not null default true
+);
+alter table public.lecons enable row level security;
+revoke all on public.lecons from anon;
+grant select (texte, active) on public.lecons to anon;
+drop policy if exists "public : leçons actives" on public.lecons;
+create policy "public : leçons actives" on public.lecons for select to anon using (active);
+drop policy if exists "équipe : leçons" on public.lecons;
+create policy "équipe : leçons" on public.lecons for all to authenticated
+  using (exists (select 1 from public.equipe e where lower(e.email) = lower(auth.jwt() ->> 'email')))
+  with check (exists (select 1 from public.equipe e where lower(e.email) = lower(auth.jwt() ->> 'email')));
+grant select, insert, update, delete on public.lecons to authenticated;
